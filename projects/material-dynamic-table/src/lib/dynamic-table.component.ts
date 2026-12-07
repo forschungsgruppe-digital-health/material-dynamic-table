@@ -20,8 +20,12 @@ import { Observable, Subject, of } from 'rxjs';
 import { ColumnConfig } from './column-config.model';
 import { ColumnFilter } from './column-filter.model';
 import { ControlsPosition } from './controls-position.model';
+import { ChipSearchToggle } from './chip-search/chipsearch-toggle.model';
 import { DynamicTableControlsIntl } from './dynamic-table-controls-intl';
 import { ColumnFilterService } from './table-cell/cell-types/column-filter.service';
+import { SearchStrategyService } from './chip-search/search-strategy.service';
+import { ChipsearchStandard } from './chip-search/chipsearch.component';
+import * as fhirpath from 'fhirpath';
 
 @Directive({
     selector: 'ng-template[mdtSetColumnFilterIcon]',
@@ -46,7 +50,8 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
   @Input() caption: string;
   @Input() columns: ColumnConfig[] | Observable<ColumnConfig[]>;
   @Input() controlsPosition: ControlsPosition = ControlsPosition.BOTTOM;
-  @Input() dataSource: MatTableDataSource<any>;
+  @Input() chipSearchToggle: ChipSearchToggle = ChipSearchToggle.ENABLE;
+  //@Input() dataSource: MatTableDataSource<any>;
   @Input() paginator: MatPaginator;
   @Input() pageSize = 20;
   @Input() pageSizeOptions = [20, 50, 100];
@@ -56,6 +61,10 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
   @Input() showSearch = true;
   @Input() sortDirection: SortDirection = 'asc';
   @Input() stickyHeader = false;
+  @Input() chipMarginBottom: string = ChipsearchStandard.chipMarginBottom;
+  @Input() chipBackgroundColor: string = ChipsearchStandard.chipBackgroundColor;
+  @Input() chipTextColor: string = ChipsearchStandard.chipTextColor;
+  @Input() chipBorderRadius: string = ChipsearchStandard.chipBorderRadius;
 
   @Output() rowClick = new EventEmitter<any>();
   @Output() breakpointChanges: Observable<{ name: string, mediaQuery: string}[]>;
@@ -68,12 +77,33 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
   @ContentChild(DynamicTableSetColumnFilterIconDirective, { read: TemplateRef })
   customSetColumnFilterIconTpl?: TemplateRef<any>;
 
+  private _dataSource: MatTableDataSource<any>;
+
+  @Input()
+  set dataSource(ds: MatTableDataSource<any>) {
+    this._dataSource = ds;
+    this.initFilterPredicate();
+  }
+  get dataSource(): MatTableDataSource<any> {
+    return this._dataSource;
+  }
+
   controlsPositions = {
     bottom: ControlsPosition.BOTTOM,
     top: ControlsPosition.TOP
   };
+
+  chipSearchToggles = {
+    enable: ChipSearchToggle.ENABLE,
+    disable: ChipSearchToggle.DISABLE
+  };
+
   preparedColumns: ColumnConfig[];
+  filterableColumns: ColumnConfig[];
   displayedColumns: string[];
+  searchValue: string = '';
+  selectedColumn: string;
+  activeFilters: { column: string, value: string, type?: string }[] = [];
 
   private _appliedFilters: { [key: string]: any; };
   private _breakpointChangesSubject: Subject<{ name: string, mediaQuery: string }[]>;
@@ -82,11 +112,53 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
     private readonly breakpointObserver: BreakpointObserver,
     private readonly columnFilterService: ColumnFilterService,
     private readonly dialog: MatDialog,
-    readonly dynamicTableControlsIntl: DynamicTableControlsIntl
+    readonly dynamicTableControlsIntl: DynamicTableControlsIntl,
+    private readonly searchStrategyService: SearchStrategyService
   ) {
     this._appliedFilters = {};
     this._breakpointChangesSubject = new Subject<{ name: string, mediaQuery: string }[]>();
     this.breakpointChanges = this._breakpointChangesSubject.asObservable();
+  }
+
+  private initFilterPredicate(): void {
+    if (!this._dataSource || !this._dataSource.filterPredicate) {
+      return;
+    }
+    // 1) Basis-Predicate sichern (mit riktigem Kontext)
+    const base = this._dataSource.filterPredicate.bind(this._dataSource);
+
+    // 2) Neues Predicate
+    this._dataSource.filterPredicate = (data: any, filter: string): boolean => {
+      if (!filter) {
+        return true;
+      }
+      // globale Suche?
+      if (
+        this.chipSearchToggle === ChipSearchToggle.DISABLE ||
+        !filter.trim().startsWith('[')
+      ) {
+        return base(data, filter);
+      }
+      // Chip-JSON parsen
+      let chips: any[];
+      try {
+        chips = JSON.parse(filter);
+      } catch {
+        return base(data, filter);
+      }
+      // Jeden Chip prüfen
+      return chips.every(c => {
+        if (c.type === 'fhir' && c.fhirPath) {
+          const vals = (fhirpath.evaluate(data, c.fhirPath) as any[]);
+          return vals
+            .map(v => String(v).toLowerCase())
+            .some(s => s.includes(String(c.value).toLowerCase()));
+        }
+        // andere Typen über Strategy matchen
+        const strat = this.searchStrategyService.getStrategy(c.type || 'text');
+        return strat.match((data as any)[c.column], c);
+      });
+    };
   }
 
   ngOnInit() {
@@ -102,6 +174,9 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
       this.columns = of(this.columns);
     }
 
+    //Handles global search and column filters
+    this.initFilterPredicate();   
+    
     this.columns.subscribe(columns => {
       this.preparedColumns = columns
         // Assign index based column name if non is given
@@ -109,6 +184,9 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
           column.name = column.name || 'col' + index;
           return column;
         });
+
+      // Create a list of columns that can be selected for filtering.
+      this.filterableColumns = this.preparedColumns.filter(column => column.displayName);
 
       // Set column to display
       this.displayedColumns = this.preparedColumns.map((column, index) => column.name);
@@ -244,19 +322,82 @@ export class DynamicTableComponent implements OnInit, AfterViewInit {
   }
 
   private getColumnByName(columnName: string): ColumnConfig | undefined {
-    return this.preparedColumns.find(c =>
+    const found = this.preparedColumns.find(c =>
       (c.name ? c.name.toLowerCase() : c.name) === (columnName ? columnName.toLowerCase() : columnName)
     );
+    return found;
   }
 
   onRowClick(row: any) {
     this.rowClick.next(row);
   }
 
+  //wird durch addFilter() und updateFilter() ersetzt
   search(event: Event) {
     const searchValue = (event.target as HTMLInputElement).value;
     if (searchValue) {
-      this.dataSource.filter = searchValue.trim().toLowerCase();
+      const searchVal = searchValue.trim().toLowerCase();
+      this.dataSource.filter = searchVal;
     }
+  }
+
+  //chip-based filter
+  addFilter() {
+    if (this.chipSearchToggle === ChipSearchToggle.DISABLE) {
+      return;
+    }
+    if (this.searchValue && this.selectedColumn) {
+      const column = this.getColumnByName(this.selectedColumn);
+      if (!column) {
+        console.warn(`Column ${this.selectedColumn} not found.`);
+        return;
+      }
+      
+      this.activeFilters.push({
+        column: column.name,
+        value: this.searchValue
+      });
+      
+      this.searchValue = '';
+      this.updateFilter();
+    }
+  }
+  
+  removeFilter(filterToRemove: any) {
+    this.activeFilters = this.activeFilters.filter(
+      filter => filter !== filterToRemove
+    );
+    this.updateFilter();
+  }
+
+
+  // In updateFilter() wird nun zunächst aus dem aktiven Filterobjekt der Zelltyp ermittelt,
+  // bevor als Fallback der Wert aus der ColumnConfig genommen wird:
+  updateFilter() {
+    const filters = this.activeFilters.map(filter => {
+      const column = this.getColumnByName(filter.column);
+      if (!column) return null;
+        const mergedFilter = { 
+        ...filter, 
+        ...column.options, 
+        type: column.type || 'text',
+      };
+      const cellType = column.type || 'text';      
+      const strategy = this.searchStrategyService.getStrategy(mergedFilter.type);
+      if (!strategy) {
+        console.error(`No search strategy found for cell type "${mergedFilter.type}"`);
+        return null;
+      }
+      
+      try {
+        const appliedFilter = strategy.apply(mergedFilter);
+        return appliedFilter;
+      } catch (error) {
+        console.error(`Error applying filter for column "${mergedFilter.column}":`, error);
+        return null;
+      }
+    }).filter(f => f !== null);
+    
+    this.dataSource.filter = JSON.stringify(filters);
   }
 }
