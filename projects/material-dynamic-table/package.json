@@ -16,18 +16,27 @@
     "data"
   ],
   "repository": {
-    "url": "https://gitlab.hrz.tu-chemnitz.de/tud-fgdh/material-dynamic-table.git",
-    "type": "git"
+    "type": "git",
+    "url": "https://github.com/Forschungsgruppe-Digital-Health/material-dynamic-table.git"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },
   "peerDependencies": {
-    "@angular/cdk": "^14.2.5",
-    "@angular/common": "^14.2.6",
-    "@angular/core": "^14.2.6",
-    "@angular/material": "^14.2.5",
-    "moment": "^2.29.4"
+    "@angular/cdk": "^21.0.0",
+    "@angular/common": "^21.0.0",
+    "@angular/core": "^21.0.0",
+    "@angular/forms": "^21.0.0",
+    "@angular/material": "^21.0.0",
+    "@types/fhir": "^0.0.41",
+    "fhirpath": "^3.18.0",
+    "moment": "^2.29.4",
+    "rxjs": "^6.5.3 || ^7.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/fhir": {
+      "optional": true
+    }
   },
   "dependencies": {
     "tslib": "^2.4.1"

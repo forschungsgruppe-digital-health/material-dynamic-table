@@ -1,5 +1,4 @@
 import moment from 'moment';
-import { FhirPath } from 'fhir';
 
 export interface SearchStrategy {
     apply(filter: any): any;
