@@ -43,9 +43,9 @@ export class AppModule {}
 git clone https://github.com/forschungsgruppe-digital-health/material-dynamic-table.git
 cd material-dynamic-table
 npm ci --legacy-peer-deps          # install dependencies
-npm run lint                       # ng lint
 npx ng build material-dynamic-table --configuration production   # build the library
 npx ng test material-dynamic-table --watch=false --browsers=ChromeHeadless   # run tests
+npm run build-ci                   # library + demo app, as deployed to GitHub Pages
 ```
 
 **Hot-reload loop** (library + demo app side by side):

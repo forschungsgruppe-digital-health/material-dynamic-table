@@ -20,12 +20,16 @@ npm start   # ng serve — demo app on http://localhost:4200
 
 ## Branching
 
-A GitHub-flow variant — `master` is the releasable branch (there is no `dev` branch):
+Two long-lived branches: `dev` integrates, `master` releases.
 
+- **`dev`** — integration branch and the target of every feature PR. Each push to `dev` deploys the demo app to GitHub Pages (`pages-preview` workflow): <https://forschungsgruppe-digital-health.github.io/material-dynamic-table/>.
 - **`master`** — always releasable; releases are tagged here (see [RELEASE.md](RELEASE.md)).
-- **Short-lived branches** off `master`: `feat/<description>`, `fix/<description>`, `docs/<description>`, `chore/<description>` (also `refactor/`, `test/`, `build/`, `ci/`, `perf/`). Keep them small and rebase/merge often.
-- **Flow:** feature branch → PR into `master` → squash-merge → release-please opens/updates the release PR → merging it cuts the tag and publishes the package.
-- **Protection:** PRs are mandatory; direct pushes to `master` are blocked. Merge requires green CI and review.
+- **Short-lived branches** off `dev`: `feat/<description>`, `fix/<description>`, `docs/<description>`, `chore/<description>` (also `refactor/`, `test/`, `build/`, `ci/`, `perf/`). Keep them small and rebase/merge often.
+- **Flow:**
+  1. feature branch → PR into `dev` → **squash-merge** (the Conventional-Commit PR title becomes the commit).
+  2. When `dev` is ready to ship: PR `dev` → `master` → **merge commit, not squash**. Squashing would collapse all feature commits into one and release-please would lose the individual changelog entries and the correct version bump.
+  3. release-please opens/updates the release PR on `master` → merging it cuts the tag and publishes the package.
+- **Protection:** PRs are mandatory; direct pushes to `master` and `dev` are blocked. Merge requires green CI and review.
 
 ## Commits
 
@@ -41,11 +45,11 @@ The library is versioned with [SemVer](https://semver.org/) — see **[VERSIONIN
 
 ## Pull request rules
 
-- Tests green (CI must pass: `lint`, `build`, `test`).
+- Tests green (CI must pass: `build`, `test`, demo build; linting is not wired yet, see `ci.yml`).
 - One logical change per PR; keep diffs reviewable.
 - Update the relevant docs (`README.md` for usage/API, `VERSIONING.md`/`RELEASE.md` for process) in the same PR as any change they describe.
 - No ADR is required in this repository (it is a self-contained library; ADRs live in the patient-portal repo that consumes it).
-- Lint and format with the project tooling (`npm run lint`) before pushing.
+- Keep the existing code style; an ESLint setup (`ng add angular-eslint`) is a planned follow-up.
 
 ## Security reports
 

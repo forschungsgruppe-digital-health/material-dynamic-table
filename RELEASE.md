@@ -10,11 +10,9 @@ How a release of **material-dynamic-table** is prepared and cut. Versioning rule
 > `projects/material-dynamic-table`). The **automated procedure** is the normal path; the
 > **manual procedure** below is the fallback and produces the same result.
 >
-> **Bootstrap (one-time):** release-please needs a starting point. Tag the currently published
-> version once — `git tag v21.0.0 <master-sha> && git push origin v21.0.0` (matching
-> `.release-please-manifest.json`) — and create its GitHub Release, so the first automated
-> release PR computes the next version from commits after it. Until that tag exists, use the
-> manual procedure.
+> **Bootstrap (done):** release-please needs a starting point. The tag `v21.0.0` and its
+> GitHub Release exist and match `.release-please-manifest.json`, so the first automated
+> release PR computes the next version from the commits after it.
 
 ## Roles
 
@@ -25,7 +23,7 @@ How a release of **material-dynamic-table** is prepared and cut. Versioning rule
 ## Pre-release checklist
 
 - [ ] `master` is green on all CI workflows (`ci`) and the security workflows (`codeql`, `dependency-review`).
-- [ ] All PRs intended for the release are merged into `master`.
+- [ ] All PRs intended for the release are merged into `dev`, checked on the Pages preview, and `dev` is merged into `master` with a **merge commit** (not squash).
 - [ ] The version in `projects/material-dynamic-table/package.json` is correct for the intended bump (release-please sets this automatically).
 - [ ] Decide the version per [VERSIONING.md](VERSIONING.md) from the Conventional-Commit history since the last tag.
 
