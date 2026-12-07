@@ -1,11 +1,13 @@
 name: ci
-# Lint + build + test gate for the Angular library workspace.
-# A change is not done until lint, tests, and build are green (see CONTRIBUTING.md).
+# Build + test gate for the Angular library workspace and the demo app.
+# A change is not done until build and tests are green (see CONTRIBUTING.md).
+# Linting is not wired yet: the workspace has no `lint` target since TSLint was
+# dropped in the Angular upgrade (follow-up: `ng add angular-eslint`).
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
   pull_request:
-    branches: [master]
+    branches: [master, dev]
 
 permissions:
   contents: read
@@ -14,12 +16,30 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - run: npm run lint
+
+      # Versioning rule (VERSIONING.md): the library's MAJOR version equals the
+      # supported Angular major. Fails e.g. a release PR that bumps to 22.0.0
+      # while the peer dependencies still target Angular 21.
+      - name: Check library major matches Angular peer major
+        run: |
+          node -e '
+            const p = require("./projects/material-dynamic-table/package.json");
+            const lib = Number(p.version.split(".")[0]);
+            const ng = Number((p.peerDependencies["@angular/core"].match(/\d+/) || [])[0]);
+            console.log(`library ${p.version} -> major ${lib}; @angular/core peer ${p.peerDependencies["@angular/core"]} -> major ${ng}`);
+            if (lib !== ng) {
+              console.error(`::error::Library major ${lib} must equal the supported Angular major ${ng} (see VERSIONING.md).`);
+              process.exit(1);
+            }
+          '
+
       - run: npx ng build material-dynamic-table --configuration production
       - run: npx ng test material-dynamic-table --watch=false --browsers=ChromeHeadless
+      - name: Build demo app
+        run: npx ng build lib-demo --base-href /material-dynamic-table/
