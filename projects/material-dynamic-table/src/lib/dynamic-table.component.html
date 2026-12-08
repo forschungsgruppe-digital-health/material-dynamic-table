@@ -1,14 +1,59 @@
-<div class="mdt-container-before">
-  <div class="mdt-search" [hidden]="!showSearch">
-    <mat-form-field appearence="standard">
-      <input matInput (keyup)="search($event)" [placeholder]="searchFieldPlaceholder" #input>
-      <mat-icon matSuffix>search</mat-icon>
-    </mat-form-field>
+@if (showSearch) {
+  <div class="filter-container">
+    <div class="search-field">
+      <mat-form-field>
+        <input matInput
+          (keyup)="chipSearchToggle === chipSearchToggles.disable && search($event)"
+          (keyup.enter)="chipSearchToggle === chipSearchToggles.enable && addFilter()"
+          [(ngModel)]="searchValue"
+          [placeholder]="searchFieldPlaceholder">
+      </mat-form-field>
+    </div>
+
+    <!-- Column dropdown and add button only when chip search is enabled -->
+    @if (chipSearchToggle === chipSearchToggles.enable) {
+      <mat-form-field>
+        <mat-label>Spalte</mat-label>
+        <mat-select [(value)]="selectedColumn">
+          @for (column of filterableColumns; track column.name) {
+            <mat-option
+              [value]="column.name"
+              [disabled]="!canFilter(column)">
+              {{ column.displayName }}
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button mat-icon-button (click)="addFilter()">
+        <mat-icon>add</mat-icon>
+      </button>
+    }
   </div>
-  @if (controlsPosition === controlsPositions.top) {
-    <ng-container *ngTemplateOutlet="mdtControls"></ng-container>
-  }
-</div>
+}
+
+<!-- Chip list only when chip search is enabled -->
+@if (chipSearchToggle === chipSearchToggles.enable) {
+  <mat-chip-set aria-label="Filter chips">
+    @for (chip of activeFilters; track chip) {
+      <mat-chip
+        (removed)="removeFilter(chip)"
+        [style.margin-bottom]="chipMarginBottom"
+        [style.--mat-chip-elevated-container-color]="chipBackgroundColor"
+        [style.--mat-chip-label-text-color]="chipTextColor"
+        [style.--mat-chip-container-shape-radius]="chipBorderRadius">
+        {{ chip.column }}: {{ chip.value }}
+        <button matChipRemove [attr.aria-label]="'Remove filter ' + chip.column">
+          <mat-icon>cancel</mat-icon>
+        </button>
+      </mat-chip>
+    }
+  </mat-chip-set>
+}
+
+@if (controlsPosition === controlsPositions.top) {
+  <ng-container *ngTemplateOutlet="mdtControls"></ng-container>
+}
+
 <table mat-table
   matSort
   matSortDirection="{{sortDirection}}"

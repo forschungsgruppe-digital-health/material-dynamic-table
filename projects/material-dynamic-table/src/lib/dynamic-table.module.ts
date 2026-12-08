@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { NgModule } from '@angular/core';
 
 import { LayoutModule } from '@angular/cdk/layout';
@@ -28,6 +28,11 @@ import { MomentCellComponent } from './table-cell/cell-types/moment-cell.compone
 import { TextCellComponent } from './table-cell/cell-types/text-cell.component';
 import { CellDirective } from './table-cell/cell.directive';
 import { TableCellComponent } from './table-cell/table-cell.component';
+import {MatSelectModule} from '@angular/material/select'; 
+import {MatChipsModule} from '@angular/material/chips'; 
+import { SearchStrategyService } from './chip-search/search-strategy.service';
+import { FhirResourceCellComponent } from './fhir/fhir-resource-cell/fhir-resource-cell.component';
+import { FhirHelpersPipe } from './fhir/pipe/fhir-helpers.pipe';
 
 export { ColumnConfig } from './column-config.model';
 export { ColumnFilter } from './column-filter.model';
@@ -51,7 +56,9 @@ export { CellDirective, CellService, ColumnFilterService };
         MatButtonModule,
         MatFormFieldModule,
         MatInputModule,
-        MatDatepickerModule
+        MatDatepickerModule,
+        MatSelectModule,
+        MatChipsModule
     ],
     declarations: [
         DynamicTableComponent,
@@ -63,15 +70,19 @@ export { CellDirective, CellService, ColumnFilterService };
         DateCellComponent,
         MomentCellComponent,
         DateFilterComponent,
-        TextFilterComponent
+        TextFilterComponent,
+        FhirResourceCellComponent,
+        FhirHelpersPipe,
     ],
     exports: [
         DynamicTableComponent,
         DynamicTableResetFilterIconDirective,
-        DynamicTableSetColumnFilterIconDirective
+        DynamicTableSetColumnFilterIconDirective,
     ],
     providers: [
         CellService,
+        SearchStrategyService,
+        DatePipe,
         ColumnFilterService,
         {
             provide: MatPaginatorIntl,
@@ -91,7 +102,10 @@ export class DynamicTableModule {
     cellService.registerCell('string', TextCellComponent);
     cellService.registerCell('date', DateCellComponent);
     cellService.registerCell('moment', MomentCellComponent);
+    cellService.registerCell('fhir', FhirResourceCellComponent);
     columnFilterService.registerFilter('string', TextFilterComponent);
     columnFilterService.registerFilter('date', DateFilterComponent);
+    columnFilterService.registerFilter('moment', DateFilterComponent);
+    columnFilterService.registerFilter('fhir', TextFilterComponent);
   }
 }
